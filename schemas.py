@@ -1,42 +1,15 @@
 # schemas.py
-try:
-    from pydantic import BaseModel, ConfigDict, Field
-except ImportError:
-    from dataclasses import dataclass, field
-
-    class BaseModel:
-        def __init__(self, **data):
-            for name in getattr(self, "__annotations__", {}):
-                setattr(self, name, data.get(name))
-
-        @classmethod
-        def model_validate(cls, data):
-            return cls(**data)
-
-    class ConfigDict(dict):
-        pass
-
-    def Field(*, alias=None):
-        return field(metadata={"alias": alias})
-from typing import List, Optional
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
+from typing import List, Optional
 
-from pydantic import EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-from pydantic import EmailStr
 
-class ReportPreview(BaseModel):
-    # Field(alias="id") allows us to read 'id' from the DB but output 'report_id' in the JSON
-    report_id: int = Field(alias="id")
-    inspection_date: date
-    score: Optional[Decimal]
-    current_price: Decimal
-
-    # Enables reading data directly from SQLAlchemy ORM objects
-    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+# ── Vehicle schemas ───────────────────────────────────────────────────────────
 
 class VehiclePreview(BaseModel):
+    id: int
     license_plate: str
     make: Optional[str]
     model: Optional[str]
@@ -44,26 +17,99 @@ class VehiclePreview(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+
+class VehicleCreate(BaseModel):
+    license_plate: str = Field(..., min_length=2, max_length=20)
+    make: Optional[str] = None
+    model: Optional[str] = None
+    year: Optional[int] = Field(None, ge=1900, le=2100)
+
+
+# ── Report schemas ────────────────────────────────────────────────────────────
+
+class ReportPreview(BaseModel):
+    report_id: int = Field(alias="id")
+    inspection_date: date
+    score: Optional[Decimal]
+    current_price: Decimal
+
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+
+
+class ReportCreate(BaseModel):
+    license_plate: str = Field(..., min_length=2, max_length=20)
+    inspection_date: date
+    findings: str = Field(..., min_length=10)
+    base_price: Decimal = Field(..., gt=0, decimal_places=2)
+    make: Optional[str] = None
+    model: Optional[str] = None
+    year: Optional[int] = Field(None, ge=1900, le=2100)
+
+
+class ReportResponse(BaseModel):
+    id: int
+    vehicle_id: int
+    uploader_id: int
+    inspection_date: date
+    findings: str
+    score: Optional[Decimal]
+    base_price: Decimal
+    current_price: Decimal
+    status: str
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ReportStatusUpdate(BaseModel):
+    status: str = Field(..., pattern="^(active|disabled|pending)$")
+
+
+# ── Vehicle search response ───────────────────────────────────────────────────
+
 class VehicleSearchResponse(BaseModel):
     vehicle: VehiclePreview
     reports: List[ReportPreview]
 
+
+# ── Auth schemas ──────────────────────────────────────────────────────────────
+
 class UserCreate(BaseModel):
-    """Schema for registering a new user"""
     email: EmailStr
     full_name: str = Field(..., min_length=2, max_length=100)
-    password: str = Field(..., min_length=8, description="Password must be at least 8 characters")
+    password: str = Field(..., min_length=8)
+
 
 class UserResponse(BaseModel):
-    """Schema for returning user data (NEVER includes password!)"""
     id: int
     email: EmailStr
     full_name: str
+    role: str
     credit_balance: Decimal
-    
+
     model_config = ConfigDict(from_attributes=True)
 
+
 class Token(BaseModel):
-    """Schema for the JWT login token"""
     access_token: str
     token_type: str
+
+
+# ── Purchase schemas ──────────────────────────────────────────────────────────
+
+class PurchaseResponse(BaseModel):
+    id: int
+    report_id: int
+    buyer_id: int
+    amount_paid: Decimal
+    uploader_credit: Decimal
+    purchased_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ── Score schema ──────────────────────────────────────────────────────────────
+
+class ScoreResponse(BaseModel):
+    report_id: int
+    score: Decimal
