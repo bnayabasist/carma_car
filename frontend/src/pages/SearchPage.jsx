@@ -1,0 +1,104 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api } from '../api'
+import { useAuth } from '../auth.jsx'
+
+export default function SearchPage() {
+  const { user } = useAuth()
+  const [plate, setPlate] = useState('')
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  async function handleSearch(e) {
+    e.preventDefault()
+    setError('')
+    setResult(null)
+    setLoading(true)
+    try {
+      const data = await api.searchVehicle(plate.trim())
+      setResult(data)
+    } catch (err) {
+      setError(err.status === 404 ? 'לא נמצא רכב עם מספר רישוי זה.' : err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div>
+      <div className="hero">
+        <h1>שוק דוחות בדיקת רכב</h1>
+        <p className="muted">חפשו לפי מספר רישוי וצפו בדוחות בדיקה זמינים, מחירים וציוני המלצה.</p>
+      </div>
+
+      <form onSubmit={handleSearch} className="search-form">
+        <input
+          value={plate}
+          onChange={(e) => setPlate(e.target.value)}
+          placeholder="מספר רישוי (לדוגמה: 12345678)"
+          required
+        />
+        <button type="submit" disabled={loading}>
+          {loading ? 'מחפש…' : 'חפש'}
+        </button>
+      </form>
+
+      {error && <p className="error">{error}</p>}
+
+      {result && (
+        <div className="results">
+          <div className="vehicle-card">
+            <h2>
+              {result.vehicle.make || 'רכב'} {result.vehicle.model || ''}{' '}
+              {result.vehicle.year ? `(${result.vehicle.year})` : ''}
+            </h2>
+            <p className="muted">מספר רישוי: {result.vehicle.license_plate}</p>
+          </div>
+
+          {result.reports.length === 0 ? (
+            <p className="muted">אין דוחות פעילים לרכב זה.</p>
+          ) : (
+            <table className="report-table">
+              <thead>
+                <tr>
+                  <th>תאריך בדיקה</th>
+                  <th>ציון המלצה</th>
+                  <th>מחיר נוכחי</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.reports.map((r) => (
+                  <tr key={r.report_id}>
+                    <td>{r.inspection_date}</td>
+                    <td>
+                      {r.score != null ? <ScoreBadge score={Number(r.score)} /> : '—'}
+                    </td>
+                    <td>₪{Number(r.current_price).toFixed(2)}</td>
+                    <td>
+                      {user ? (
+                        <Link to={`/reports/${r.report_id}`} className="btn-sm">
+                          צפה / רכוש
+                        </Link>
+                      ) : (
+                        <Link to="/login" className="btn-sm">
+                          התחבר לרכישה
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ScoreBadge({ score }) {
+  const cls = score >= 80 ? 'good' : score >= 50 ? 'mid' : 'bad'
+  return <span className={`score-badge ${cls}`}>{score.toFixed(0)}%</span>
+}

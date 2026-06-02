@@ -27,6 +27,13 @@ env/
 *.swp
 *.swo
 
+# Claude Code local tooling
+.claude/
+
+# Node (frontend has its own .gitignore too)
+node_modules/
+dist/
+
 # OS
 .DS_Store
 Thumbs.db
