@@ -1,5 +1,8 @@
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 import routes
 
@@ -19,6 +22,15 @@ app.add_middleware(
 
 app.include_router(routes.router)
 
+# ── Serve the React SPA in production ────────────────────────────────────────
+# When the frontend has been built (npm run build → frontend/dist/), mount it
+# under "/" so a single Render Web Service handles both the API and the UI.
+# In local development the Vite dev server (port 5173) runs separately and
+# this block is skipped because frontend/dist/ doesn't exist yet.
+_dist = os.path.join(os.path.dirname(__file__), "frontend", "dist")
+if os.path.isdir(_dist):
+    app.mount("/", StaticFiles(directory=_dist, html=True), name="spa")
+
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=int(os.getenv("PORT", "8000")))

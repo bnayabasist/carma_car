@@ -66,8 +66,9 @@ class RepairStatus(str, enum.Enum):
 # Shared MySQL table options
 # ══════════════════════════════════════════════════════════════════════════════
 
-# InnoDB: required for FK constraints.
-# utf8mb4: full Unicode support (emoji-safe, handles all Hebrew characters).
+# InnoDB + utf8mb4 options are MySQL-specific (foreign keys, full Unicode).
+# SQLAlchemy silently ignores unknown dialect prefixes on other databases
+# (e.g. Postgres), so this dict is safe for both MySQL and PostgreSQL.
 _MYSQL_OPTS: dict = {"mysql_engine": "InnoDB", "mysql_charset": "utf8mb4"}
 
 

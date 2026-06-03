@@ -1,0 +1,42 @@
+## Render Blueprint — deploys CarMa as a single Web Service + managed Postgres.
+## Usage: Render Dashboard → New → Blueprint → connect this repo.
+
+services:
+  - type: web
+    name: carma
+    runtime: python
+    buildCommand: |
+      pip install -r requirements.txt &&
+      cd frontend && npm install && npm run build
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      # Automatically wired to the Postgres database declared below.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: carma-db
+          property: connectionString
+      # Render generates a secure random value on first deploy.
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "60"
+      # Switch to S3/R2 storage in production.
+      - key: STORAGE_BACKEND
+        value: s3
+      # R2 credentials — set these manually in the Render dashboard
+      # (Dashboard → carma service → Environment → Add env var).
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        value: carma-pdfs
+
+databases:
+  - name: carma-db
+    databaseName: carma
+    plan: free        # upgrade to starter ($7/mo) for no-expiry + more storage
