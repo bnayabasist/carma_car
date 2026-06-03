@@ -1,11 +1,9 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-# כתובת ההתחברות למסד הנתונים (זהה למה שעשינו ב-create_db.py)
-# שים לב: אם הגדרת סיסמה ל-MySQL קודם לכן, הוסף אותה לכאן במקום הריק אחרי ה-root:
-DATABASE_URL = "mysql+pymysql://root:Benaya25@localhost:3306/carma_db"
+from config import DATABASE_URL
 
-# יצירת המנוע שמתקשר עם MySQL
+# יצירת המנוע שמתקשר עם MySQL (כתובת ההתחברות נטענת מהקונפיג / משתני סביבה)
 engine = create_engine(DATABASE_URL)
 
 # יצירת מפעל חיבורים (SessionMaker)
