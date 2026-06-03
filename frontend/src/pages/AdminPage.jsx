@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api'
 
 const REPAIR_STATUS_LABELS = { pending: 'ממתין', approved: 'מאושר', rejected: 'נדחה' }
@@ -49,6 +50,17 @@ export default function AdminPage() {
     }
   }
 
+  async function removeReport(id) {
+    if (!window.confirm(`למחוק את דוח #${id}? הוא יוסר מהשוק (מחיקה רכה).`)) return
+    setError('')
+    try {
+      await api.deleteReport(id)
+      await loadReports()
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
   async function reviewRepair(id, status) {
     setError('')
     try {
@@ -86,6 +98,7 @@ export default function AdminPage() {
             <th>תאריך</th>
             <th>ציון</th>
             <th>סטטוס</th>
+            <th>פעולות</th>
           </tr>
         </thead>
         <tbody>
@@ -101,6 +114,16 @@ export default function AdminPage() {
                   <option value="disabled">disabled</option>
                   <option value="pending">pending</option>
                 </select>
+              </td>
+              <td>
+                <div className="repair-actions">
+                  <Link to={`/reports/${r.id}/edit`} className="btn-sm">
+                    ערוך
+                  </Link>
+                  <button type="button" className="btn-link" onClick={() => removeReport(r.id)}>
+                    מחק
+                  </button>
+                </div>
               </td>
             </tr>
           ))}

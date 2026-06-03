@@ -268,6 +268,34 @@ def delete_report(
     db.commit()
 
 
+@router.put("/api/reports/{report_id}", response_model=schemas.ReportResponse, tags=["reports"])
+def update_report(
+    report_id: int,
+    payload: schemas.ReportUpdate,
+    db: Session = Depends(get_db),
+    current_user: Models.User = Depends(get_current_user),
+):
+    """Edit a report's findings, price and date (owner or admin). Score is recomputed."""
+    report = db.query(Models.InspectionReport).filter(Models.InspectionReport.id == report_id).first()
+    if not report:
+        raise HTTPException(status_code=404, detail="Report not found")
+
+    is_owner = report.uploader_id == current_user.id
+    is_admin = current_user.role == Models.UserRole.admin
+    if not (is_owner or is_admin):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
+
+    report.findings = payload.findings
+    report.base_price = payload.base_price
+    report.inspection_date = payload.inspection_date
+    report.score = ScoreService.calculate_score(payload.findings)
+    db.commit()
+    db.refresh(report)
+
+    current_price = PricingService.calculate_dynamic_price(report.base_price, report.inspection_date)
+    return _build_report_response(report, current_price)
+
+
 @router.get("/api/reports/{report_id}/file", tags=["reports"])
 def download_report_file(
     report_id: int,

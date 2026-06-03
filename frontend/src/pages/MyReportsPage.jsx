@@ -14,13 +14,29 @@ export default function MyReportsPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
+  function load() {
+    setLoading(true)
     api
       .myReports()
       .then(setReports)
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false))
+  }
+
+  useEffect(() => {
+    load()
   }, [])
+
+  async function handleDelete(id) {
+    if (!window.confirm('למחוק את הדוח? הוא יוסר מהשוק (מחיקה רכה).')) return
+    setError('')
+    try {
+      await api.deleteReport(id)
+      load()
+    } catch (e) {
+      setError(e.message)
+    }
+  }
 
   if (loading) return <p className="muted">טוען…</p>
 
@@ -61,9 +77,19 @@ export default function MyReportsPage() {
                 <td>₪{Number(r.current_price).toFixed(2)}</td>
                 <td>{STATUS_LABELS[r.status] || r.status}</td>
                 <td>
-                  <Link to={`/reports/${r.id}`} className="btn-sm">
-                    צפה
-                  </Link>
+                  <div className="repair-actions">
+                    <Link to={`/reports/${r.id}`} className="btn-sm">
+                      צפה
+                    </Link>
+                    <Link to={`/reports/${r.id}/edit`} className="btn-sm">
+                      ערוך
+                    </Link>
+                    {r.status !== 'disabled' && (
+                      <button type="button" className="btn-link" onClick={() => handleDelete(r.id)}>
+                        מחק
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

@@ -54,6 +54,13 @@ class ReportResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ReportUpdate(BaseModel):
+    """Owner/admin edit of a report's mutable fields (score is recomputed)."""
+    findings: str = Field(..., min_length=10)
+    base_price: Decimal = Field(..., gt=0)
+    inspection_date: date
+
+
 class MyReportItem(BaseModel):
     """A row in the uploader's personal 'My Reports' list (includes the car)."""
     id: int

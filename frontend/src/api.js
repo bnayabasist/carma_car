@@ -57,6 +57,7 @@ export const api = {
 
   getReport: (id) => request(`/reports/${id}`),
   myReports: () => request('/reports/mine'),
+  updateReport: (id, data) => request(`/reports/${id}`, { method: 'PUT', body: data }),
   getScore: (id) => request(`/reports/${id}/score`, { auth: false }),
   uploadReport: (formData) => request('/reports', { method: 'POST', formData }),
   getReportFile: (id) => request(`/reports/${id}/file`, { blob: true }),

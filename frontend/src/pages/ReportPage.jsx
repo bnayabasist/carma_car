@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth.jsx'
 import RepairBadge from '../components/RepairBadge.jsx'
 
 export default function ReportPage() {
   const { id } = useParams()
-  const { refreshUser } = useAuth()
+  const { user, refreshUser } = useAuth()
+  const navigate = useNavigate()
   const [report, setReport] = useState(null)
   const [repairs, setRepairs] = useState([])
   const [locked, setLocked] = useState(false)
@@ -86,6 +87,17 @@ export default function ReportPage() {
     }
   }
 
+  async function handleDelete() {
+    if (!window.confirm('למחוק את הדוח? הוא יוסר מהשוק (מחיקה רכה).')) return
+    setError('')
+    try {
+      await api.deleteReport(report.id)
+      navigate('/my-reports')
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
   if (locked) {
     return (
       <div>
@@ -112,10 +124,21 @@ export default function ReportPage() {
   if (!report) return <p className="muted">טוען…</p>
 
   const visibleRepairs = repairs.filter((p) => p.status !== 'rejected')
+  const canManage = user && (user.id === report.uploader_id || user.role === 'admin')
 
   return (
     <div>
       <h1>דוח בדיקה #{report.id}</h1>
+      {canManage && (
+        <div className="repair-actions" style={{ marginBottom: 16 }}>
+          <Link to={`/reports/${report.id}/edit`} className="btn-sm">
+            ערוך
+          </Link>
+          <button type="button" className="btn-link" onClick={handleDelete}>
+            מחק
+          </button>
+        </div>
+      )}
       {msg && <p className="success">{msg}</p>}
       <div className="report-detail">
         <div className="detail-grid">
