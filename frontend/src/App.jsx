@@ -6,6 +6,8 @@ import LoginPage from './pages/LoginPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
 import ReportPage from './pages/ReportPage.jsx'
 import UploadPage from './pages/UploadPage.jsx'
+import MyReportsPage from './pages/MyReportsPage.jsx'
+import OwnerRepairPage from './pages/OwnerRepairPage.jsx'
 import PurchasesPage from './pages/PurchasesPage.jsx'
 import AdminPage from './pages/AdminPage.jsx'
 
@@ -28,6 +30,8 @@ export default function App() {
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/reports/:id" element={<Protected><ReportPage /></Protected>} />
           <Route path="/upload" element={<Protected><UploadPage /></Protected>} />
+          <Route path="/my-reports" element={<Protected><MyReportsPage /></Protected>} />
+          <Route path="/owner" element={<Protected><OwnerRepairPage /></Protected>} />
           <Route path="/purchases" element={<Protected><PurchasesPage /></Protected>} />
           <Route path="/admin" element={<Protected admin><AdminPage /></Protected>} />
           <Route path="*" element={<Navigate to="/" replace />} />

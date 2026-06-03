@@ -32,18 +32,9 @@ class ReportPreview(BaseModel):
     inspection_date: date
     score: Optional[Decimal]
     current_price: Decimal
+    repair_status: str
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
-
-
-class ReportCreate(BaseModel):
-    license_plate: str = Field(..., min_length=2, max_length=20)
-    inspection_date: date
-    findings: str = Field(..., min_length=10)
-    base_price: Decimal = Field(..., gt=0, decimal_places=2)
-    make: Optional[str] = None
-    model: Optional[str] = None
-    year: Optional[int] = Field(None, ge=1900, le=2100)
 
 
 class ReportResponse(BaseModel):
@@ -56,6 +47,26 @@ class ReportResponse(BaseModel):
     base_price: Decimal
     current_price: Decimal
     status: str
+    has_file: bool
+    repair_status: str
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MyReportItem(BaseModel):
+    """A row in the uploader's personal 'My Reports' list (includes the car)."""
+    id: int
+    license_plate: str
+    make: Optional[str]
+    model: Optional[str]
+    year: Optional[int]
+    inspection_date: date
+    score: Optional[Decimal]
+    current_price: Decimal
+    status: str
+    has_file: bool
+    repair_status: str
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -113,3 +124,22 @@ class PurchaseResponse(BaseModel):
 class ScoreResponse(BaseModel):
     report_id: int
     score: Decimal
+
+
+# ── Repair-proof schemas ──────────────────────────────────────────────────────
+
+class RepairProofResponse(BaseModel):
+    """A repair-proof submission (admin listing / status view). Never exposes the ת.ז."""
+    id: int
+    report_id: int
+    license_plate: str
+    description: Optional[str]
+    status: str
+    created_at: datetime
+    reviewed_at: Optional[datetime]
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class RepairReviewRequest(BaseModel):
+    status: str = Field(..., pattern="^(approved|rejected)$")

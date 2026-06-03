@@ -15,6 +15,7 @@ const EMPTY = {
 export default function UploadPage() {
   const navigate = useNavigate()
   const [form, setForm] = useState(EMPTY)
+  const [file, setFile] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -25,18 +26,26 @@ export default function UploadPage() {
   async function handleSubmit(e) {
     e.preventDefault()
     setError('')
+
+    if (file && file.type !== 'application/pdf') {
+      setError('הקובץ חייב להיות מסוג PDF.')
+      return
+    }
+
     setLoading(true)
     try {
-      const payload = {
-        license_plate: form.license_plate.trim(),
-        inspection_date: form.inspection_date,
-        findings: form.findings,
-        base_price: parseFloat(form.base_price),
-        make: form.make || null,
-        model: form.model || null,
-        year: form.year ? parseInt(form.year, 10) : null,
-      }
-      const report = await api.uploadReport(payload)
+      const fd = new FormData()
+      fd.append('license_plate', form.license_plate.trim())
+      fd.append('inspection_date', form.inspection_date)
+      fd.append('findings', form.findings)
+      fd.append('base_price', form.base_price)
+      // Only send optional fields when filled, so the backend gets null (not "").
+      if (form.make) fd.append('make', form.make)
+      if (form.model) fd.append('model', form.model)
+      if (form.year) fd.append('year', form.year)
+      if (file) fd.append('file', file)
+
+      const report = await api.uploadReport(fd)
       navigate(`/reports/${report.id}`)
     } catch (err) {
       setError(err.message)
@@ -98,6 +107,14 @@ export default function UploadPage() {
             required
             minLength={10}
             placeholder="פרטו את ממצאי הבדיקה. ציון ההמלצה מחושב אוטומטית מתוך הטקסט."
+          />
+        </label>
+        <label>
+          קובץ PDF של הדוח (אופציונלי, עד 10MB)
+          <input
+            type="file"
+            accept="application/pdf,.pdf"
+            onChange={(e) => setFile(e.target.files[0] || null)}
           />
         </label>
         {error && <p className="error">{error}</p>}

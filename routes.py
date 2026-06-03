@@ -1,7 +1,10 @@
 # routes.py
-from typing import List
+from datetime import date, datetime
+from decimal import Decimal
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Path, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Path, Query, UploadFile, status
+from fastapi.responses import StreamingResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -9,7 +12,15 @@ from sqlalchemy.orm import Session
 import Models
 import schemas
 from database import get_db
-from services import AuthService, PricingService, ScoreService, get_current_user, require_admin
+from file_storage import StorageError, storage, validate_pdf
+from services import (
+    AuthService,
+    PricingService,
+    ScoreService,
+    compute_repair_status,
+    get_current_user,
+    require_admin,
+)
 
 router = APIRouter()
 
@@ -106,6 +117,7 @@ def search_vehicle_preview(
                 inspection_date=report.inspection_date,
                 score=report.score,
                 current_price=dynamic_price,
+                repair_status=compute_repair_status(report),
             )
         )
 
@@ -123,33 +135,43 @@ def search_vehicle_preview(
     tags=["reports"],
 )
 def upload_report(
-    payload: schemas.ReportCreate,
+    license_plate: str = Form(..., min_length=2, max_length=20),
+    inspection_date: date = Form(...),
+    findings: str = Form(..., min_length=10),
+    base_price: Decimal = Form(..., gt=0),
+    make: Optional[str] = Form(None),
+    model: Optional[str] = Form(None),
+    year: Optional[int] = Form(None),
+    file: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
     current_user: Models.User = Depends(get_current_user),
 ):
-    # Get or create vehicle by license plate
-    plate = payload.license_plate.upper()
+    # Validate and store the PDF (if provided) before touching the DB.
+    file_key = None
+    if file is not None:
+        data = file.file.read()
+        try:
+            validate_pdf(data, file.content_type)
+            file_key = storage.save(data)
+        except StorageError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    plate = license_plate.upper()
     vehicle = db.query(Models.Vehicle).filter(Models.Vehicle.license_plate == plate).first()
     if not vehicle:
-        vehicle = Models.Vehicle(
-            license_plate=plate,
-            make=payload.make,
-            model=payload.model,
-            year=payload.year,
-        )
+        vehicle = Models.Vehicle(license_plate=plate, make=make, model=model, year=year)
         db.add(vehicle)
         db.flush()
-
-    score = ScoreService.calculate_score(payload.findings)
 
     report = Models.InspectionReport(
         vehicle_id=vehicle.id,
         uploader_id=current_user.id,
-        inspection_date=payload.inspection_date,
-        findings=payload.findings,
-        score=score,
-        base_price=payload.base_price,
+        inspection_date=inspection_date,
+        findings=findings,
+        score=ScoreService.calculate_score(findings),
+        base_price=base_price,
         status=Models.ReportStatus.active,
+        file_key=file_key,
     )
     db.add(report)
     db.commit()
@@ -157,6 +179,42 @@ def upload_report(
 
     current_price = PricingService.calculate_dynamic_price(report.base_price, report.inspection_date)
     return _build_report_response(report, current_price)
+
+
+# NOTE: must be declared BEFORE "/api/reports/{report_id}" — otherwise FastAPI
+# matches "mine" against the {report_id:int} route and returns a 422.
+@router.get("/api/reports/mine", response_model=List[schemas.MyReportItem], tags=["reports"])
+def my_reports(
+    db: Session = Depends(get_db),
+    current_user: Models.User = Depends(get_current_user),
+):
+    """All reports uploaded by the current user (any status), newest first."""
+    reports = (
+        db.query(Models.InspectionReport)
+        .filter(Models.InspectionReport.uploader_id == current_user.id)
+        .order_by(Models.InspectionReport.created_at.desc())
+        .all()
+    )
+    items = []
+    for r in reports:
+        price = PricingService.calculate_dynamic_price(r.base_price, r.inspection_date)
+        items.append(
+            schemas.MyReportItem(
+                id=r.id,
+                license_plate=r.vehicle.license_plate,
+                make=r.vehicle.make,
+                model=r.vehicle.model,
+                year=r.vehicle.year,
+                inspection_date=r.inspection_date,
+                score=r.score,
+                current_price=price,
+                status=r.status.value,
+                has_file=bool(r.file_key),
+                repair_status=compute_repair_status(r),
+                created_at=r.created_at,
+            )
+        )
+    return items
 
 
 @router.get("/api/reports/{report_id}", response_model=schemas.ReportResponse, tags=["reports"])
@@ -210,6 +268,49 @@ def delete_report(
     db.commit()
 
 
+@router.get("/api/reports/{report_id}/file", tags=["reports"])
+def download_report_file(
+    report_id: int,
+    db: Session = Depends(get_db),
+    current_user: Models.User = Depends(get_current_user),
+):
+    report = db.query(Models.InspectionReport).filter(Models.InspectionReport.id == report_id).first()
+    if not report or report.status == Models.ReportStatus.disabled:
+        raise HTTPException(status_code=404, detail="Report not found")
+
+    # Same gate as the full report — the PDF is paid content, never part of the preview.
+    is_uploader = report.uploader_id == current_user.id
+    is_admin = current_user.role == Models.UserRole.admin
+    has_purchased = (
+        db.query(Models.Purchase)
+        .filter(
+            Models.Purchase.report_id == report_id,
+            Models.Purchase.buyer_id == current_user.id,
+        )
+        .first()
+        is not None
+    )
+    if not (is_uploader or is_admin or has_purchased):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Purchase this report to download the PDF",
+        )
+
+    if not report.file_key:
+        raise HTTPException(status_code=404, detail="No PDF attached to this report")
+
+    try:
+        stream = storage.open(report.file_key)
+    except StorageError:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    return StreamingResponse(
+        stream,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="report_{report_id}.pdf"'},
+    )
+
+
 @router.get("/api/reports/{report_id}/score", response_model=schemas.ScoreResponse, tags=["reports"])
 def get_report_score(report_id: int, db: Session = Depends(get_db)):
     report = db.query(Models.InspectionReport).filter(
@@ -224,6 +325,110 @@ def get_report_score(report_id: int, db: Session = Depends(get_db)):
         db.commit()
 
     return schemas.ScoreResponse(report_id=report.id, score=report.score)
+
+
+@router.get(
+    "/api/reports/{report_id}/repairs",
+    response_model=List[schemas.RepairProofResponse],
+    tags=["reports"],
+)
+def list_report_repairs(
+    report_id: int,
+    db: Session = Depends(get_db),
+    current_user: Models.User = Depends(get_current_user),
+):
+    """Repair proofs attached to a report (visible to any logged-in user)."""
+    proofs = (
+        db.query(Models.RepairProof)
+        .filter(Models.RepairProof.report_id == report_id)
+        .order_by(Models.RepairProof.created_at.desc())
+        .all()
+    )
+    return [_build_repair_response(p) for p in proofs]
+
+
+# ════════════════════════════════════════════════════════════════════════════════
+# Repair-proof routes  (vehicle owner proves faults were fixed)
+# ════════════════════════════════════════════════════════════════════════════════
+
+@router.post(
+    "/api/repairs",
+    response_model=schemas.RepairProofResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["repairs"],
+)
+def submit_repair(
+    report_id: int = Form(...),
+    license_plate: str = Form(..., min_length=2, max_length=20),
+    national_id: str = Form(..., min_length=5, max_length=20),
+    description: Optional[str] = Form(None),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: Models.User = Depends(get_current_user),
+):
+    """A logged-in vehicle owner uploads proof that a report's faults were repaired."""
+    report = (
+        db.query(Models.InspectionReport)
+        .filter(
+            Models.InspectionReport.id == report_id,
+            Models.InspectionReport.status == Models.ReportStatus.active,
+        )
+        .first()
+    )
+    if not report:
+        raise HTTPException(status_code=404, detail="Report not found")
+
+    # Lightweight ownership check: the plate entered must match the report's vehicle.
+    if report.vehicle.license_plate != license_plate.strip().upper():
+        raise HTTPException(
+            status_code=400,
+            detail="License plate does not match this report's vehicle",
+        )
+
+    data = file.file.read()
+    try:
+        validate_pdf(data, file.content_type)
+        file_key = storage.save(data)
+    except StorageError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    proof = Models.RepairProof(
+        report_id=report.id,
+        submitter_id=current_user.id,
+        # ת.ז is stored only as a salted one-way hash — never in plain text.
+        owner_id_hash=AuthService.get_password_hash(national_id.strip()),
+        license_plate=license_plate.strip().upper(),
+        file_key=file_key,
+        description=description,
+        status=Models.RepairStatus.pending,
+    )
+    db.add(proof)
+    db.commit()
+    db.refresh(proof)
+    return _build_repair_response(proof)
+
+
+@router.get("/api/repairs/{repair_id}/file", tags=["repairs"])
+def download_repair_file(
+    repair_id: int,
+    db: Session = Depends(get_db),
+    current_user: Models.User = Depends(get_current_user),
+):
+    """Stream a repair-proof document. Available to any logged-in user."""
+    proof = db.query(Models.RepairProof).filter(Models.RepairProof.id == repair_id).first()
+    if not proof:
+        raise HTTPException(status_code=404, detail="Repair proof not found")
+
+    try:
+        stream = storage.open(proof.file_key)
+    except StorageError:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    return StreamingResponse(
+        stream,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="repair_{repair_id}.pdf"'},
+    )
 
 
 # ════════════════════════════════════════════════════════════════════════════════
@@ -355,6 +560,52 @@ def admin_list_users(
     return db.query(Models.User).all()
 
 
+@router.get(
+    "/api/admin/repairs",
+    response_model=List[schemas.RepairProofResponse],
+    tags=["admin"],
+)
+def admin_list_repairs(
+    status_filter: Optional[str] = Query(None, alias="status"),
+    db: Session = Depends(get_db),
+    _: Models.User = Depends(require_admin),
+):
+    """List repair-proof submissions, newest first. Optional ?status= filter."""
+    query = db.query(Models.RepairProof)
+    if status_filter:
+        try:
+            wanted = Models.RepairStatus(status_filter)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid status filter")
+        query = query.filter(Models.RepairProof.status == wanted)
+    proofs = query.order_by(Models.RepairProof.created_at.desc()).all()
+    return [_build_repair_response(p) for p in proofs]
+
+
+@router.put(
+    "/api/admin/repairs/{repair_id}",
+    response_model=schemas.RepairProofResponse,
+    tags=["admin"],
+)
+def admin_review_repair(
+    repair_id: int,
+    payload: schemas.RepairReviewRequest,
+    db: Session = Depends(get_db),
+    admin: Models.User = Depends(require_admin),
+):
+    """Approve or reject a repair proof. Approval turns the report's badge green."""
+    proof = db.query(Models.RepairProof).filter(Models.RepairProof.id == repair_id).first()
+    if not proof:
+        raise HTTPException(status_code=404, detail="Repair proof not found")
+
+    proof.status = Models.RepairStatus(payload.status)
+    proof.reviewer_id = admin.id
+    proof.reviewed_at = datetime.utcnow()
+    db.commit()
+    db.refresh(proof)
+    return _build_repair_response(proof)
+
+
 # ════════════════════════════════════════════════════════════════════════════════
 # Helpers
 # ════════════════════════════════════════════════════════════════════════════════
@@ -370,5 +621,19 @@ def _build_report_response(report: Models.InspectionReport, current_price) -> sc
         base_price=report.base_price,
         current_price=current_price,
         status=report.status.value,
+        has_file=bool(report.file_key),
+        repair_status=compute_repair_status(report),
         created_at=report.created_at,
+    )
+
+
+def _build_repair_response(proof: Models.RepairProof) -> schemas.RepairProofResponse:
+    return schemas.RepairProofResponse(
+        id=proof.id,
+        report_id=proof.report_id,
+        license_plate=proof.license_plate,
+        description=proof.description,
+        status=proof.status.value,
+        created_at=proof.created_at,
+        reviewed_at=proof.reviewed_at,
     )

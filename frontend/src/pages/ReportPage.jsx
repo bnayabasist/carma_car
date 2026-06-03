@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth.jsx'
+import RepairBadge from '../components/RepairBadge.jsx'
 
 export default function ReportPage() {
   const { id } = useParams()
   const { refreshUser } = useAuth()
   const [report, setReport] = useState(null)
+  const [repairs, setRepairs] = useState([])
   const [locked, setLocked] = useState(false)
   const [score, setScore] = useState(null)
   const [error, setError] = useState('')
@@ -19,6 +21,11 @@ export default function ReportPage() {
       const data = await api.getReport(id)
       setReport(data)
       setLocked(false)
+      try {
+        setRepairs(await api.reportRepairs(id))
+      } catch {
+        setRepairs([])
+      }
     } catch (err) {
       if (err.status === 403) {
         setLocked(true)
@@ -55,6 +62,30 @@ export default function ReportPage() {
     }
   }
 
+  async function viewPdf() {
+    setError('')
+    try {
+      const pdf = await api.getReportFile(report.id)
+      const url = URL.createObjectURL(pdf)
+      window.open(url, '_blank')
+      setTimeout(() => URL.revokeObjectURL(url), 60000)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  async function viewRepairProof(repairId) {
+    setError('')
+    try {
+      const pdf = await api.getRepairFile(repairId)
+      const url = URL.createObjectURL(pdf)
+      window.open(url, '_blank')
+      setTimeout(() => URL.revokeObjectURL(url), 60000)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
   if (locked) {
     return (
       <div>
@@ -80,6 +111,8 @@ export default function ReportPage() {
   if (error) return <p className="error">{error}</p>
   if (!report) return <p className="muted">טוען…</p>
 
+  const visibleRepairs = repairs.filter((p) => p.status !== 'rejected')
+
   return (
     <div>
       <h1>דוח בדיקה #{report.id}</h1>
@@ -102,9 +135,40 @@ export default function ReportPage() {
             <span className="label">סטטוס</span>
             <span>{report.status}</span>
           </div>
+          <div>
+            <span className="label">מצב תיקון</span>
+            <span>
+              {report.repair_status && report.repair_status !== 'clean' ? (
+                <RepairBadge status={report.repair_status} />
+              ) : (
+                '—'
+              )}
+            </span>
+          </div>
         </div>
         <h3>ממצאים</h3>
         <pre className="findings">{report.findings}</pre>
+        {report.has_file && (
+          <button className="pdf-btn" onClick={viewPdf}>
+            צפה בקובץ ה-PDF
+          </button>
+        )}
+        {visibleRepairs.length > 0 && (
+          <div className="repairs-section">
+            <h3>הוכחות תיקון</h3>
+            <ul className="repair-list">
+              {visibleRepairs.map((p) => (
+                <li key={p.id}>
+                  <RepairBadge status={p.status === 'approved' ? 'verified' : 'pending'} />
+                  {p.description && <span className="muted">{p.description}</span>}
+                  <button type="button" className="btn-sm" onClick={() => viewRepairProof(p.id)}>
+                    צפה בקובץ
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </div>
   )

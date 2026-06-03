@@ -44,3 +44,6 @@ Thumbs.db
 # Database
 *.db
 *.sqlite3
+
+# Uploaded report PDFs (local disk storage)
+uploads/

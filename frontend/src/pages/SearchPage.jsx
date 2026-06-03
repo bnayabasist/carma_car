@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth.jsx'
+import RepairBadge from '../components/RepairBadge.jsx'
 
 export default function SearchPage() {
   const { user } = useAuth()
@@ -64,21 +65,25 @@ export default function SearchPage() {
                 <tr>
                   <th>תאריך בדיקה</th>
                   <th>ציון המלצה</th>
+                  <th>מצב תיקון</th>
                   <th>מחיר נוכחי</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
                 {result.reports.map((r) => (
-                  <tr key={r.report_id}>
+                  <tr key={r.id}>
                     <td>{r.inspection_date}</td>
                     <td>
                       {r.score != null ? <ScoreBadge score={Number(r.score)} /> : '—'}
                     </td>
+                    <td>
+                      <RepairBadge status={r.repair_status} />
+                    </td>
                     <td>₪{Number(r.current_price).toFixed(2)}</td>
                     <td>
                       {user ? (
-                        <Link to={`/reports/${r.report_id}`} className="btn-sm">
+                        <Link to={`/reports/${r.id}`} className="btn-sm">
                           צפה / רכוש
                         </Link>
                       ) : (

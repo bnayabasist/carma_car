@@ -55,6 +55,13 @@ class ReportStatus(str, enum.Enum):
     pending  = "pending"
 
 
+class RepairStatus(str, enum.Enum):
+    """Review state of an owner-submitted repair proof."""
+    pending  = "pending"
+    approved = "approved"
+    rejected = "rejected"
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 # Shared MySQL table options
 # ══════════════════════════════════════════════════════════════════════════════
@@ -177,6 +184,10 @@ class InspectionReport(Base):
     findings       : Mapped[str]               = mapped_column(Text,           nullable=False)
     score          : Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2),  nullable=True)   # NULL until scored
     base_price     : Mapped[Decimal]           = mapped_column(Numeric(10, 2), nullable=False)
+
+    # Storage key for the uploaded PDF (filename on local disk / object key in cloud).
+    # NULL = report has no attached PDF.
+    file_key       : Mapped[Optional[str]]     = mapped_column(String(255),    nullable=True)
     
     # 🌟 תוקן: הוספת index=True לסינון מהיר של דוחות פעילים בלבד
     status         : Mapped[ReportStatus]      = mapped_column(
@@ -200,6 +211,12 @@ class InspectionReport(Base):
         "Purchase",
         back_populates="report",
         lazy="select",
+    )
+    repair_proofs: Mapped[List[RepairProof]] = relationship(
+        "RepairProof",
+        back_populates="report",
+        lazy="select",
+        cascade="all, delete-orphan",
     )
 
     def __repr__(self) -> str:
@@ -247,4 +264,64 @@ class Purchase(Base):
         return (
             f"<Purchase id={self.id} "
             f"report_id={self.report_id} buyer_id={self.buyer_id}>"
+        )
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Model: RepairProof
+# ══════════════════════════════════════════════════════════════════════════════
+
+class RepairProof(Base):
+    """
+    Evidence uploaded by a vehicle owner showing that the faults found in a
+    specific inspection report were repaired. Reviewed by an admin.
+    """
+    __tablename__ = "repair_proofs"
+    __table_args__ = _MYSQL_OPTS
+
+    id           : Mapped[int]                = mapped_column(Integer, primary_key=True, autoincrement=True)
+    report_id    : Mapped[int]                = mapped_column(
+        Integer,
+        ForeignKey("inspection_reports.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    submitter_id : Mapped[int]                = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    # Owner's national ID (ת.ז): stored only as a salted one-way hash (privacy / FR security).
+    owner_id_hash: Mapped[str]                = mapped_column(String(255), nullable=False)
+    # License plate entered for verification — must match the report's vehicle.
+    license_plate: Mapped[str]                = mapped_column(String(20),  nullable=False)
+    # Storage key for the uploaded proof document (local disk / cloud object key).
+    file_key     : Mapped[str]                = mapped_column(String(255), nullable=False)
+    description  : Mapped[Optional[str]]      = mapped_column(Text,        nullable=True)
+    status       : Mapped[RepairStatus]       = mapped_column(
+        Enum(RepairStatus, name="repair_status"),
+        nullable=False,
+        default=RepairStatus.pending,
+        server_default=RepairStatus.pending.value,
+        index=True,
+    )
+    created_at   : Mapped[datetime]           = mapped_column(
+        DateTime, nullable=False, server_default=func.now(),
+    )
+    reviewed_at  : Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    reviewer_id  : Mapped[Optional[int]]      = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    # ── Relationships ─────────────────────────────────────────────────────
+    report   : Mapped[InspectionReport] = relationship("InspectionReport", back_populates="repair_proofs")
+    submitter: Mapped[User]             = relationship("User", foreign_keys=[submitter_id])
+    reviewer : Mapped[Optional[User]]   = relationship("User", foreign_keys=[reviewer_id])
+
+    def __repr__(self) -> str:
+        return (
+            f"<RepairProof id={self.id} report_id={self.report_id} "
+            f"status={self.status.value!r}>"
         )

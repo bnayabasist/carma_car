@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
 
+const REPAIR_STATUS_LABELS = { pending: 'ממתין', approved: 'מאושר', rejected: 'נדחה' }
+
 export default function AdminPage() {
   const [reports, setReports] = useState([])
   const [users, setUsers] = useState([])
+  const [repairs, setRepairs] = useState([])
   const [error, setError] = useState('')
 
   async function loadReports() {
@@ -22,9 +25,18 @@ export default function AdminPage() {
     }
   }
 
+  async function loadRepairs() {
+    try {
+      setRepairs(await api.adminRepairs())
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
   useEffect(() => {
     loadReports()
     loadUsers()
+    loadRepairs()
   }, [])
 
   async function changeStatus(id, status) {
@@ -32,6 +44,29 @@ export default function AdminPage() {
     try {
       await api.adminUpdateReport(id, status)
       await loadReports()
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  async function reviewRepair(id, status) {
+    setError('')
+    try {
+      await api.adminReviewRepair(id, status)
+      await loadRepairs()
+      await loadReports()
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  async function viewRepairFile(id) {
+    setError('')
+    try {
+      const pdf = await api.getRepairFile(id)
+      const url = URL.createObjectURL(pdf)
+      window.open(url, '_blank')
+      setTimeout(() => URL.revokeObjectURL(url), 60000)
     } catch (e) {
       setError(e.message)
     }
@@ -71,6 +106,52 @@ export default function AdminPage() {
           ))}
         </tbody>
       </table>
+
+      <h2>הוכחות תיקון ({repairs.length})</h2>
+      {repairs.length === 0 ? (
+        <p className="muted">אין הגשות תיקון.</p>
+      ) : (
+        <table className="report-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>דוח</th>
+              <th>רישוי</th>
+              <th>תיאור</th>
+              <th>סטטוס</th>
+              <th>פעולות</th>
+            </tr>
+          </thead>
+          <tbody>
+            {repairs.map((p) => (
+              <tr key={p.id}>
+                <td>{p.id}</td>
+                <td>#{p.report_id}</td>
+                <td>{p.license_plate}</td>
+                <td>{p.description || '—'}</td>
+                <td>{REPAIR_STATUS_LABELS[p.status] || p.status}</td>
+                <td>
+                  <div className="repair-actions">
+                    <button type="button" className="btn-sm" onClick={() => viewRepairFile(p.id)}>
+                      קובץ
+                    </button>
+                    {p.status === 'pending' && (
+                      <>
+                        <button type="button" onClick={() => reviewRepair(p.id, 'approved')}>
+                          אשר
+                        </button>
+                        <button type="button" className="btn-link" onClick={() => reviewRepair(p.id, 'rejected')}>
+                          דחה
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
 
       <h2>משתמשים ({users.length})</h2>
       <table className="report-table">

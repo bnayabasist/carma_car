@@ -9,12 +9,8 @@ from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
 import Models
+from config import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM, SECRET_KEY
 from database import get_db
-
-# ── Auth configuration ────────────────────────────────────────────────────────
-SECRET_KEY = "carma-super-secret-key-for-development-only"
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
@@ -127,3 +123,27 @@ class ScoreService:
 
         score = max(0, min(100, score))
         return Decimal(str(score)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+# ── Repair status (traffic-light) ───────────────────────────────────────────────
+
+# A report with a score below this (and no repair proof) is flagged with issues.
+REPAIR_ISSUE_THRESHOLD = Decimal("80")
+
+
+def compute_repair_status(report: "Models.InspectionReport") -> str:
+    """
+    Classify a report's repair state — a separate axis from the numeric score:
+      "verified" – an admin-approved repair proof exists            (🟢)
+      "pending"  – a repair proof is awaiting admin review          (🟡)
+      "issues"   – faults found (score < threshold), no repair yet  (🔴)
+      "clean"    – no notable faults, no repair needed              (—)
+    """
+    proofs = report.repair_proofs or []
+    if any(p.status == Models.RepairStatus.approved for p in proofs):
+        return "verified"
+    if any(p.status == Models.RepairStatus.pending for p in proofs):
+        return "pending"
+    if report.score is not None and report.score < REPAIR_ISSUE_THRESHOLD:
+        return "issues"
+    return "clean"

@@ -18,6 +18,8 @@ export default function Navbar() {
       <div className="nav-links">
         <Link to="/">חיפוש</Link>
         {user && <Link to="/upload">העלאת דוח</Link>}
+        {user && <Link to="/my-reports">הדוחות שלי</Link>}
+        {user && <Link to="/owner">אזור בעלי רכב</Link>}
         {user && <Link to="/purchases">הרכישות שלי</Link>}
         {user?.role === 'admin' && <Link to="/admin">ניהול</Link>}
         {user ? (

@@ -243,6 +243,55 @@ button:disabled {
   color: var(--bad);
 }
 
+/* ── Repair status badge ─────────────────────────────── */
+.repair-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.repair-badge.verified {
+  background: rgba(46, 204, 113, 0.15);
+  color: var(--good);
+}
+.repair-badge.pending {
+  background: rgba(241, 196, 15, 0.15);
+  color: var(--mid);
+}
+.repair-badge.issues {
+  background: rgba(231, 76, 60, 0.15);
+  color: var(--bad);
+}
+.repair-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.repair-actions button {
+  padding: 5px 14px;
+  font-size: 14px;
+}
+.repairs-section {
+  margin-top: 20px;
+}
+.repair-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.repair-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.repair-list li:last-child {
+  border-bottom: none;
+}
+
 /* ── Forms ──────────────────────────────────────────── */
 .form-page {
   max-width: 420px;
@@ -302,6 +351,9 @@ button:disabled {
   white-space: pre-wrap;
   font-family: inherit;
   line-height: 1.7;
+}
+.pdf-btn {
+  margin-top: 16px;
 }
 
 .locked-card {
