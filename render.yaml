@@ -1,20 +1,20 @@
-## Render Blueprint — deploys CarMa as a single Web Service + managed Postgres.
-## Usage: Render Dashboard → New → Blueprint → connect this repo.
+## Render Blueprint — deploys CarMa as a single FREE Web Service.
+## Database is an external free Neon Postgres (set DATABASE_URL during Apply).
+## Usage: Render Dashboard → New → Blueprint → connect this repo → Apply.
 
 services:
   - type: web
     name: carma
     runtime: python
+    plan: free                      # $0 — sleeps after 15 min idle, wakes on request
     buildCommand: |
       pip install -r requirements.txt &&
       cd frontend && npm install && npm run build
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
     envVars:
-      # Automatically wired to the Postgres database declared below.
+      # Paste your Neon Postgres connection string when prompted during Apply.
       - key: DATABASE_URL
-        fromDatabase:
-          name: carma-db
-          property: connectionString
+        sync: false
       # Render generates a secure random value on first deploy.
       - key: SECRET_KEY
         generateValue: true
@@ -22,11 +22,9 @@ services:
         value: HS256
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
         value: "60"
-      # Switch to S3/R2 storage in production.
+      # Cloudflare R2 (S3-compatible) storage for PDFs.
       - key: STORAGE_BACKEND
         value: s3
-      # R2 credentials — set these manually in the Render dashboard
-      # (Dashboard → carma service → Environment → Add env var).
       - key: R2_ACCOUNT_ID
         sync: false
       - key: R2_ACCESS_KEY_ID
@@ -35,8 +33,3 @@ services:
         sync: false
       - key: R2_BUCKET_NAME
         value: carma-pdfs
-
-databases:
-  - name: carma-db
-    databaseName: carma
-    plan: free        # upgrade to starter ($7/mo) for no-expiry + more storage
