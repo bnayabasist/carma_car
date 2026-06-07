@@ -143,10 +143,16 @@ Interactive API docs: `http://localhost:8000/docs`.
 ## Testing
 
 ```bash
-pytest          # unit + integration tests for the critical paths
+pip install -r requirements-dev.txt
+pytest
 ```
 
-> Test suite is being added (pricing, scoring, auth, and an end-to-end flow).
+18 tests covering the critical paths:
+- **Unit** — dynamic pricing, rule-based scoring, password hashing + JWT, repair-status logic.
+- **Integration** (FastAPI `TestClient` + in-memory SQLite) — full marketplace flow
+  (register → login → upload → search → purchase → view), the owner repair-proof
+  approval flow (submit → admin approve → verified), report edit + soft-delete, and
+  key error paths (double purchase, license-plate mismatch).
 
 ## Deployment
 

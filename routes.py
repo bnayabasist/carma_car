@@ -24,7 +24,7 @@ from services import (
 
 router = APIRouter()
 
-UPLOADER_CREDIT_RATE = 0.7  # uploader earns 70% of each sale
+UPLOADER_CREDIT_RATE = Decimal("0.7")  # uploader earns 70% of each sale (Decimal — avoids float×Decimal errors)
 
 
 # ════════════════════════════════════════════════════════════════════════════════
