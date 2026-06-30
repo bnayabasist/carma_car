@@ -5,16 +5,14 @@ export default function Navbar() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
 
-  function handleLogout() {
-    logout()
+  async function handleLogout() {
+    await logout()
     navigate('/')
   }
 
   return (
     <nav className="navbar">
-      <Link to="/" className="brand">
-        Car<span>Ma</span>
-      </Link>
+      <Link to="/" className="brand">Car<span>Ma</span></Link>
       <div className="nav-links">
         <Link to="/">חיפוש</Link>
         {user && <Link to="/upload">העלאת דוח</Link>}
@@ -24,18 +22,14 @@ export default function Navbar() {
         {user?.role === 'admin' && <Link to="/admin">ניהול</Link>}
         {user ? (
           <>
-            <span className="balance">יתרה: ₪{Number(user.credit_balance).toFixed(2)}</span>
+            <span className="balance">יתרה: ₪{Number(user.credit_balance ?? 0).toFixed(2)}</span>
             <span className="user-name">{user.full_name}</span>
-            <button onClick={handleLogout} className="btn-link">
-              התנתק
-            </button>
+            <button onClick={handleLogout} className="btn-link">התנתק</button>
           </>
         ) : (
           <>
             <Link to="/login">התחברות</Link>
-            <Link to="/register" className="btn-accent">
-              הרשמה
-            </Link>
+            <Link to="/register" className="btn-accent">הרשמה</Link>
           </>
         )}
       </div>

@@ -1,87 +1,69 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../api'
+import { supabase } from '../lib/supabase'
 
 const REPAIR_STATUS_LABELS = { pending: 'ממתין', approved: 'מאושר', rejected: 'נדחה' }
 
 export default function AdminPage() {
   const [reports, setReports] = useState([])
-  const [users, setUsers] = useState([])
+  const [users, setUsers]     = useState([])
   const [repairs, setRepairs] = useState([])
-  const [error, setError] = useState('')
+  const [error, setError]     = useState('')
 
   async function loadReports() {
-    try {
-      setReports(await api.adminReports())
-    } catch (e) {
-      setError(e.message)
-    }
+    const { data, error: e } = await supabase
+      .from('inspection_reports')
+      .select('id, vehicle_id, inspection_date, score, status')
+      .order('created_at', { ascending: false })
+    if (e) setError(e.message); else setReports(data ?? [])
   }
 
   async function loadUsers() {
-    try {
-      setUsers(await api.adminUsers())
-    } catch (e) {
-      setError(e.message)
-    }
+    const { data, error: e } = await supabase
+      .from('profiles')
+      .select('id, full_name, role, credit_balance, email:id')
+      .order('id')
+    // profiles doesn't store email; join auth is not exposed — show id as reference
+    if (e) setError(e.message); else setUsers(data ?? [])
   }
 
   async function loadRepairs() {
-    try {
-      setRepairs(await api.adminRepairs())
-    } catch (e) {
-      setError(e.message)
-    }
+    const { data, error: e } = await supabase
+      .from('repair_proofs')
+      .select('id, report_id, license_plate, description, status, file_key')
+      .order('created_at', { ascending: false })
+    if (e) setError(e.message); else setRepairs(data ?? [])
   }
 
-  useEffect(() => {
-    loadReports()
-    loadUsers()
-    loadRepairs()
-  }, [])
+  useEffect(() => { loadReports(); loadUsers(); loadRepairs() }, [])
 
   async function changeStatus(id, status) {
     setError('')
-    try {
-      await api.adminUpdateReport(id, status)
-      await loadReports()
-    } catch (e) {
-      setError(e.message)
-    }
+    const { error: e } = await supabase.from('inspection_reports').update({ status }).eq('id', id)
+    if (e) setError(e.message); else loadReports()
   }
 
   async function removeReport(id) {
-    if (!window.confirm(`למחוק את דוח #${id}? הוא יוסר מהשוק (מחיקה רכה).`)) return
+    if (!window.confirm(`למחוק את דוח #${id}?`)) return
     setError('')
-    try {
-      await api.deleteReport(id)
-      await loadReports()
-    } catch (e) {
-      setError(e.message)
-    }
+    const { error: e } = await supabase.from('inspection_reports').update({ status: 'disabled' }).eq('id', id)
+    if (e) setError(e.message); else loadReports()
   }
 
   async function reviewRepair(id, status) {
     setError('')
-    try {
-      await api.adminReviewRepair(id, status)
-      await loadRepairs()
-      await loadReports()
-    } catch (e) {
-      setError(e.message)
-    }
+    const { error: e } = await supabase
+      .from('repair_proofs')
+      .update({ status, reviewed_at: new Date().toISOString() })
+      .eq('id', id)
+    if (e) setError(e.message); else { loadRepairs(); loadReports() }
   }
 
-  async function viewRepairFile(id) {
+  async function viewRepairFile(fileKey) {
     setError('')
-    try {
-      const pdf = await api.getRepairFile(id)
-      const url = URL.createObjectURL(pdf)
-      window.open(url, '_blank')
-      setTimeout(() => URL.revokeObjectURL(url), 60000)
-    } catch (e) {
-      setError(e.message)
-    }
+    const { data, error: e } = await supabase.storage.from('repair-proofs').createSignedUrl(fileKey, 300)
+    if (e || !data?.signedUrl) { setError('לא ניתן לפתוח את הקובץ.'); return }
+    window.open(data.signedUrl, '_blank')
   }
 
   return (
@@ -91,16 +73,7 @@ export default function AdminPage() {
 
       <h2>דוחות ({reports.length})</h2>
       <table className="report-table">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>רכב</th>
-            <th>תאריך</th>
-            <th>ציון</th>
-            <th>סטטוס</th>
-            <th>פעולות</th>
-          </tr>
-        </thead>
+        <thead><tr><th>#</th><th>רכב (vehicle_id)</th><th>תאריך</th><th>ציון</th><th>סטטוס</th><th>פעולות</th></tr></thead>
         <tbody>
           {reports.map((r) => (
             <tr key={r.id}>
@@ -117,12 +90,8 @@ export default function AdminPage() {
               </td>
               <td>
                 <div className="repair-actions">
-                  <Link to={`/reports/${r.id}/edit`} className="btn-sm">
-                    ערוך
-                  </Link>
-                  <button type="button" className="btn-link" onClick={() => removeReport(r.id)}>
-                    מחק
-                  </button>
+                  <Link to={`/reports/${r.id}/edit`} className="btn-sm">ערוך</Link>
+                  <button type="button" className="btn-link" onClick={() => removeReport(r.id)}>מחק</button>
                 </div>
               </td>
             </tr>
@@ -131,20 +100,9 @@ export default function AdminPage() {
       </table>
 
       <h2>הוכחות תיקון ({repairs.length})</h2>
-      {repairs.length === 0 ? (
-        <p className="muted">אין הגשות תיקון.</p>
-      ) : (
+      {repairs.length === 0 ? <p className="muted">אין הגשות תיקון.</p> : (
         <table className="report-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>דוח</th>
-              <th>רישוי</th>
-              <th>תיאור</th>
-              <th>סטטוס</th>
-              <th>פעולות</th>
-            </tr>
-          </thead>
+          <thead><tr><th>#</th><th>דוח</th><th>רישוי</th><th>תיאור</th><th>סטטוס</th><th>פעולות</th></tr></thead>
           <tbody>
             {repairs.map((p) => (
               <tr key={p.id}>
@@ -155,17 +113,11 @@ export default function AdminPage() {
                 <td>{REPAIR_STATUS_LABELS[p.status] || p.status}</td>
                 <td>
                   <div className="repair-actions">
-                    <button type="button" className="btn-sm" onClick={() => viewRepairFile(p.id)}>
-                      קובץ
-                    </button>
+                    <button type="button" className="btn-sm" onClick={() => viewRepairFile(p.file_key)}>קובץ</button>
                     {p.status === 'pending' && (
                       <>
-                        <button type="button" onClick={() => reviewRepair(p.id, 'approved')}>
-                          אשר
-                        </button>
-                        <button type="button" className="btn-link" onClick={() => reviewRepair(p.id, 'rejected')}>
-                          דחה
-                        </button>
+                        <button type="button" onClick={() => reviewRepair(p.id, 'approved')}>אשר</button>
+                        <button type="button" className="btn-link" onClick={() => reviewRepair(p.id, 'rejected')}>דחה</button>
                       </>
                     )}
                   </div>
@@ -178,21 +130,12 @@ export default function AdminPage() {
 
       <h2>משתמשים ({users.length})</h2>
       <table className="report-table">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>שם</th>
-            <th>אימייל</th>
-            <th>תפקיד</th>
-            <th>יתרה</th>
-          </tr>
-        </thead>
+        <thead><tr><th>ID</th><th>שם</th><th>תפקיד</th><th>יתרה</th></tr></thead>
         <tbody>
           {users.map((u) => (
             <tr key={u.id}>
-              <td>{u.id}</td>
+              <td style={{ fontSize: '0.75em' }}>{u.id.slice(0, 8)}…</td>
               <td>{u.full_name}</td>
-              <td>{u.email}</td>
               <td>{u.role}</td>
               <td>₪{Number(u.credit_balance).toFixed(2)}</td>
             </tr>

@@ -1,25 +1,16 @@
-# Python
-__pycache__/
-*.py[cod]
-*.pyo
-*.pyd
-*.so
-*.egg
-*.egg-info/
-dist/
-build/
-.eggs/
-
-# Virtual environment
-venv/
-env/
-.venv/
-.env/
-
-# Environment variables
+# Environment variables — NEVER commit real keys
 .env
 .env.local
 .env.production
+frontend/.env.local
+
+# Node
+node_modules/
+frontend/dist/
+
+# Supabase local dev
+supabase/.branches/
+supabase/.temp/
 
 # IDE
 .vscode/
@@ -30,20 +21,9 @@ env/
 # Claude Code local tooling
 .claude/
 
-# Node (frontend has its own .gitignore too)
-node_modules/
-dist/
-
 # OS
 .DS_Store
 Thumbs.db
 
 # Logs
 *.log
-
-# Database
-*.db
-*.sqlite3
-
-# Uploaded report PDFs (local disk storage)
-uploads/

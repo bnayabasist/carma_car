@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../api'
+import { supabase, calculateDynamicPrice, computeRepairStatus } from '../lib/supabase'
 import { useAuth } from '../auth.jsx'
 import RepairBadge from '../components/RepairBadge.jsx'
 
 export default function SearchPage() {
   const { user } = useAuth()
-  const [plate, setPlate] = useState('')
+  const [plate, setPlate]   = useState('')
   const [result, setResult] = useState(null)
-  const [error, setError] = useState('')
+  const [error, setError]   = useState('')
   const [loading, setLoading] = useState(false)
 
   async function handleSearch(e) {
@@ -17,10 +17,34 @@ export default function SearchPage() {
     setResult(null)
     setLoading(true)
     try {
-      const data = await api.searchVehicle(plate.trim())
-      setResult(data)
+      const { data: vehicle, error: vErr } = await supabase
+        .from('vehicles')
+        .select('id, license_plate, make, model, year')
+        .eq('license_plate', plate.trim().toUpperCase())
+        .single()
+
+      if (vErr || !vehicle) {
+        setError('לא נמצא רכב עם מספר רישוי זה.')
+        return
+      }
+
+      const { data: reports } = await supabase
+        .from('inspection_reports')
+        .select('id, inspection_date, score, base_price, status, repair_proofs(status)')
+        .eq('vehicle_id', vehicle.id)
+        .eq('status', 'active')
+
+      const previews = (reports ?? []).map((r) => ({
+        id: r.id,
+        inspection_date: r.inspection_date,
+        score: r.score,
+        current_price: calculateDynamicPrice(r.base_price, r.inspection_date),
+        repair_status: computeRepairStatus(r.repair_proofs, r.score),
+      }))
+
+      setResult({ vehicle, reports: previews })
     } catch (err) {
-      setError(err.status === 404 ? 'לא נמצא רכב עם מספר רישוי זה.' : err.message)
+      setError(err.message)
     } finally {
       setLoading(false)
     }
@@ -40,9 +64,7 @@ export default function SearchPage() {
           placeholder="מספר רישוי (לדוגמה: 12345678)"
           required
         />
-        <button type="submit" disabled={loading}>
-          {loading ? 'מחפש…' : 'חפש'}
-        </button>
+        <button type="submit" disabled={loading}>{loading ? 'מחפש…' : 'חפש'}</button>
       </form>
 
       {error && <p className="error">{error}</p>}
@@ -74,22 +96,14 @@ export default function SearchPage() {
                 {result.reports.map((r) => (
                   <tr key={r.id}>
                     <td>{r.inspection_date}</td>
-                    <td>
-                      {r.score != null ? <ScoreBadge score={Number(r.score)} /> : '—'}
-                    </td>
-                    <td>
-                      <RepairBadge status={r.repair_status} />
-                    </td>
+                    <td>{r.score != null ? <ScoreBadge score={Number(r.score)} /> : '—'}</td>
+                    <td><RepairBadge status={r.repair_status} /></td>
                     <td>₪{Number(r.current_price).toFixed(2)}</td>
                     <td>
                       {user ? (
-                        <Link to={`/reports/${r.id}`} className="btn-sm">
-                          צפה / רכוש
-                        </Link>
+                        <Link to={`/reports/${r.id}`} className="btn-sm">צפה / רכוש</Link>
                       ) : (
-                        <Link to="/login" className="btn-sm">
-                          התחבר לרכישה
-                        </Link>
+                        <Link to="/login" className="btn-sm">התחבר לרכישה</Link>
                       )}
                     </td>
                   </tr>
