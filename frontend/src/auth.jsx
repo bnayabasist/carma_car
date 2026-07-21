@@ -34,7 +34,12 @@ export function AuthProvider({ children }) {
 
   async function login(email, password) {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) { const e = new Error(error.message); e.status = 401; throw e }
+    if (error) {
+      const msg = error.message || 'אימייל או סיסמה שגויים'
+      const e = new Error(msg)
+      e.status = 401
+      throw e
+    }
     await loadProfile(data.user)
     return user
   }
@@ -45,8 +50,11 @@ export function AuthProvider({ children }) {
       password,
       options: { data: { full_name } },
     })
-    if (error) throw new Error(error.message)
-    // Profile is auto-created by the DB trigger; load it
+    if (error) throw new Error(error.message || 'שגיאה בהרשמה')
+    // If email confirmation is required, session is null
+    if (!data.session) {
+      throw new Error('נשלח אליך מייל אישור — אשר את הכתובת ואז התחבר.')
+    }
     if (data.user) await loadProfile(data.user)
   }
 

@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import Navbar from './components/Navbar.jsx'
 import { useAuth } from './auth.jsx'
 import SearchPage from './pages/SearchPage.jsx'
@@ -14,21 +14,39 @@ import AdminPage from './pages/AdminPage.jsx'
 
 function Protected({ children, admin = false }) {
   const { user, loading } = useAuth()
-  if (loading) return <p className="muted">טוען…</p>
+  if (loading) return (
+    <p className="muted" style={{ textAlign: 'center', padding: 48 }}>
+      <span className="material-symbols-outlined" style={{ fontSize: 32, display: 'block', marginBottom: 8 }}>progress_activity</span>
+      טוען…
+    </p>
+  )
   if (!user) return <Navigate to="/login" replace />
   if (admin && user.role !== 'admin') return <Navigate to="/" replace />
   return children
 }
 
+// Auth pages (Login/Register) use full-screen split layout — no Navbar
+const AUTH_PATHS = ['/login', '/register']
+
 export default function App() {
+  const location = useLocation()
+  const isAuthPage = AUTH_PATHS.includes(location.pathname)
+
+  if (isAuthPage) {
+    return (
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Routes>
+    )
+  }
+
   return (
     <>
       <Navbar />
       <main className="container">
         <Routes>
           <Route path="/" element={<SearchPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
           <Route path="/reports/:id" element={<Protected><ReportPage /></Protected>} />
           <Route path="/reports/:id/edit" element={<Protected><EditReportPage /></Protected>} />
           <Route path="/upload" element={<Protected><UploadPage /></Protected>} />

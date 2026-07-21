@@ -22,7 +22,10 @@ export default function Navbar() {
         {user?.role === 'admin' && <Link to="/admin">ניהול</Link>}
         {user ? (
           <>
-            <span className="balance">יתרה: ₪{Number(user.credit_balance ?? 0).toFixed(2)}</span>
+            <span className="balance">
+              <span className="material-symbols-outlined" style={{ fontSize: 16 }}>account_balance_wallet</span>
+              ₪{Number(user.credit_balance ?? 0).toFixed(2)}
+            </span>
             <span className="user-name">{user.full_name}</span>
             <button onClick={handleLogout} className="btn-link">התנתק</button>
           </>

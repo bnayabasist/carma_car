@@ -52,15 +52,21 @@ export default function MyReportsPage() {
     }
   }
 
-  if (loading) return <p className="muted">טוען…</p>
+  if (loading) return <p className="muted" style={{ textAlign: 'center', padding: 48 }}><span className="material-symbols-outlined" style={{ fontSize: 32, display: 'block', marginBottom: 8 }}>progress_activity</span>טוען…</p>
 
   return (
-    <div>
-      <h1>הדוחות שלי</h1>
-      <p className="muted">כל דוחות הבדיקה שהעלית, מהחדש לישן.</p>
-      {error && <p className="error">{error}</p>}
+    <div className="fade-in">
+      <h1>
+        <span className="material-symbols-outlined" style={{ fontSize: 28, marginLeft: 8, verticalAlign: 'middle', color: 'var(--primary)' }}>folder_open</span>
+        הדוחות שלי
+      </h1>
+      <p className="muted" style={{ marginBottom: 24 }}>כל דוחות הבדיקה שהעלית, מהחדש לישן.</p>
+      {error && <p className="error"><span className="material-symbols-outlined" style={{ fontSize: 18 }}>error</span>{error}</p>}
       {reports.length === 0 ? (
-        <p className="muted">עדיין לא העלית דוחות. <Link to="/upload">העלה דוח ראשון</Link>.</p>
+        <div style={{ textAlign: 'center', padding: 48, background: 'var(--white)', borderRadius: 'var(--radius-xl)', border: '1px solid var(--neutral-200)' }}>
+          <span className="material-symbols-outlined" style={{ fontSize: 48, color: 'var(--neutral-300)', display: 'block', marginBottom: 12 }}>inbox</span>
+          <p className="muted">עדיין לא העלית דוחות. <Link to="/upload" style={{ fontWeight: 600 }}>העלה דוח ראשון</Link>.</p>
+        </div>
       ) : (
         <table className="report-table">
           <thead>
@@ -76,14 +82,23 @@ export default function MyReportsPage() {
                 <td>{r.inspection_date}</td>
                 <td>{r.score != null ? <ScoreBadge score={Number(r.score)} /> : '—'}</td>
                 <td><RepairBadge status={r.repair_status} /></td>
-                <td>₪{Number(r.current_price).toFixed(2)}</td>
-                <td>{STATUS_LABELS[r.status] || r.status}</td>
+                <td style={{ fontWeight: 700, color: 'var(--secondary-dark)' }}>₪{Number(r.current_price).toFixed(2)}</td>
+                <td><StatusBadge status={r.status} /></td>
                 <td>
                   <div className="repair-actions">
-                    <Link to={`/reports/${r.id}`} className="btn-sm">צפה</Link>
-                    <Link to={`/reports/${r.id}/edit`} className="btn-sm">ערוך</Link>
+                    <Link to={`/reports/${r.id}`} className="btn-sm">
+                      <span className="material-symbols-outlined" style={{ fontSize: 14 }}>visibility</span>
+                      צפה
+                    </Link>
+                    <Link to={`/reports/${r.id}/edit`} className="btn-sm" style={{ background: 'var(--neutral-100)', color: 'var(--neutral-700)', boxShadow: 'none' }}>
+                      <span className="material-symbols-outlined" style={{ fontSize: 14 }}>edit</span>
+                      ערוך
+                    </Link>
                     {r.status !== 'disabled' && (
-                      <button type="button" className="btn-link" onClick={() => handleDelete(r.id)}>מחק</button>
+                      <button type="button" className="btn-link" onClick={() => handleDelete(r.id)} style={{ fontSize: 13 }}>
+                        <span className="material-symbols-outlined" style={{ fontSize: 14 }}>delete</span>
+                        מחק
+                      </button>
                     )}
                   </div>
                 </td>
@@ -98,5 +113,20 @@ export default function MyReportsPage() {
 
 function ScoreBadge({ score }) {
   const cls = score >= 80 ? 'good' : score >= 50 ? 'mid' : 'bad'
-  return <span className={`score-badge ${cls}`}>{score.toFixed(0)}%</span>
+  return (
+    <span className={`score-badge ${cls}`}>
+      <span className="material-symbols-outlined" style={{ fontSize: 14 }}>speed</span>
+      {score.toFixed(0)}%
+    </span>
+  )
+}
+
+function StatusBadge({ status }) {
+  const map = {
+    active: { label: 'פעיל', cls: 'active' },
+    disabled: { label: 'מושבת', cls: 'disabled' },
+    pending: { label: 'ממתין', cls: 'pending' },
+  }
+  const info = map[status] || { label: status, cls: '' }
+  return <span className={`status-badge ${info.cls}`}>{info.label}</span>
 }

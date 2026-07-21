@@ -22,14 +22,21 @@ export default function PurchasesPage() {
       .finally(() => setLoading(false))
   }, [user?.id])
 
-  if (loading) return <p className="muted">טוען…</p>
+  if (loading) return <p className="muted" style={{ textAlign: 'center', padding: 48 }}><span className="material-symbols-outlined" style={{ fontSize: 32, display: 'block', marginBottom: 8 }}>progress_activity</span>טוען…</p>
 
   return (
-    <div>
-      <h1>הרכישות שלי</h1>
-      {error && <p className="error">{error}</p>}
+    <div className="fade-in">
+      <h1>
+        <span className="material-symbols-outlined" style={{ fontSize: 28, marginLeft: 8, verticalAlign: 'middle', color: 'var(--primary)' }}>receipt_long</span>
+        הרכישות שלי
+      </h1>
+      <p className="muted" style={{ marginBottom: 24 }}>היסטוריית הדוחות שרכשתם.</p>
+      {error && <p className="error"><span className="material-symbols-outlined" style={{ fontSize: 18 }}>error</span>{error}</p>}
       {purchases.length === 0 ? (
-        <p className="muted">עדיין לא רכשת דוחות.</p>
+        <div style={{ textAlign: 'center', padding: 48, background: 'var(--white)', borderRadius: 'var(--radius-xl)', border: '1px solid var(--neutral-200)' }}>
+          <span className="material-symbols-outlined" style={{ fontSize: 48, color: 'var(--neutral-300)', display: 'block', marginBottom: 12 }}>shopping_bag</span>
+          <p className="muted">עדיין לא רכשת דוחות.</p>
+        </div>
       ) : (
         <table className="report-table">
           <thead>
@@ -38,10 +45,15 @@ export default function PurchasesPage() {
           <tbody>
             {purchases.map((p) => (
               <tr key={p.id}>
-                <td>#{p.report_id}</td>
-                <td>₪{Number(p.amount_paid).toFixed(2)}</td>
+                <td style={{ fontWeight: 600 }}>#{p.report_id}</td>
+                <td style={{ fontWeight: 700, color: 'var(--secondary-dark)' }}>₪{Number(p.amount_paid).toFixed(2)}</td>
                 <td>{new Date(p.purchased_at).toLocaleDateString('he-IL')}</td>
-                <td><Link to={`/reports/${p.report_id}`} className="btn-sm">צפה</Link></td>
+                <td>
+                  <Link to={`/reports/${p.report_id}`} className="btn-sm">
+                    <span className="material-symbols-outlined" style={{ fontSize: 14 }}>visibility</span>
+                    צפה
+                  </Link>
+                </td>
               </tr>
             ))}
           </tbody>

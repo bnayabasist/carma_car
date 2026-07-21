@@ -1,13 +1,30 @@
-// Colored "traffic-light" badge for a report's repair status.
-// "clean" (or unknown) renders nothing.
-const REPAIR_META = {
-  verified: { cls: 'verified', label: '✓ תוקן ואומת' },
-  pending: { cls: 'pending', label: '⏳ תיקון ממתין לאישור' },
-  issues: { cls: 'issues', label: '⚠ נמצאו תקלות' },
+const LABELS = {
+  verified: '🟢 מאומת',
+  pending: '🟡 ממתין',
+  issues: '🔴 ליקויים',
+  clean: '—',
+}
+
+const ICONS = {
+  verified: 'verified',
+  pending: 'schedule',
+  issues: 'error',
 }
 
 export default function RepairBadge({ status }) {
-  const meta = REPAIR_META[status]
-  if (!meta) return null
-  return <span className={`repair-badge ${meta.cls}`}>{meta.label}</span>
+  if (!status || status === 'clean') return <span className="muted">—</span>
+  const icon = ICONS[status]
+  return (
+    <span className={`repair-badge ${status}`}>
+      {icon && (
+        <span
+          className="material-symbols-outlined"
+          style={{ fontSize: 16, fontVariationSettings: "'FILL' 1" }}
+        >
+          {icon}
+        </span>
+      )}
+      {LABELS[status] || status}
+    </span>
+  )
 }

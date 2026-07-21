@@ -51,23 +51,50 @@ export default function EditReportPage() {
     }
   }
 
-  if (error && !form) return <p className="error">{error}</p>
-  if (!form) return <p className="muted">טוען…</p>
+  if (error && !form) return <p className="error"><span className="material-symbols-outlined" style={{ fontSize: 18 }}>error</span>{error}</p>
+  if (!form) return <p className="muted" style={{ textAlign: 'center', padding: 48 }}><span className="material-symbols-outlined" style={{ fontSize: 32, display: 'block', marginBottom: 8 }}>progress_activity</span>טוען…</p>
 
   return (
-    <div className="form-page wide">
-      <h1>עריכת דוח #{id}</h1>
-      <p className="muted">הציון מחושב מחדש אוטומטית מהממצאים המעודכנים.</p>
+    <div className="form-page wide fade-in">
+      <h1>
+        <span className="material-symbols-outlined" style={{ fontSize: 28, marginLeft: 8, verticalAlign: 'middle', color: 'var(--primary)' }}>edit_note</span>
+        עריכת דוח #{id}
+      </h1>
+      <p className="muted" style={{ textAlign: 'center', marginBottom: 24 }}>הציון מחושב מחדש אוטומטית מהממצאים המעודכנים.</p>
       <form onSubmit={handleSubmit}>
         <div className="row">
-          <label>תאריך בדיקה<input type="date" value={form.inspection_date} onChange={(e) => update('inspection_date', e.target.value)} required /></label>
-          <label>מחיר בסיס (₪)<input type="number" step="0.01" min="0.01" value={form.base_price} onChange={(e) => update('base_price', e.target.value)} required /></label>
+          <label>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>event</span>
+              תאריך בדיקה
+            </span>
+            <input type="date" value={form.inspection_date} onChange={(e) => update('inspection_date', e.target.value)} required />
+          </label>
+          <label>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>payments</span>
+              מחיר בסיס (₪)
+            </span>
+            <input type="number" step="0.01" min="0.01" value={form.base_price} onChange={(e) => update('base_price', e.target.value)} required />
+          </label>
         </div>
-        <label>ממצאים<textarea rows={8} value={form.findings} onChange={(e) => update('findings', e.target.value)} required minLength={10} /></label>
-        {error && <p className="error">{error}</p>}
-        <div className="repair-actions">
-          <button type="submit" disabled={loading}>{loading ? 'שומר…' : 'שמור שינויים'}</button>
-          <button type="button" className="btn-link" onClick={() => navigate(`/reports/${id}`)}>ביטול</button>
+        <label>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>fact_check</span>
+            ממצאים
+          </span>
+          <textarea rows={8} value={form.findings} onChange={(e) => update('findings', e.target.value)} required minLength={10} />
+        </label>
+        {error && <p className="error"><span className="material-symbols-outlined" style={{ fontSize: 18 }}>error</span>{error}</p>}
+        <div className="repair-actions" style={{ justifyContent: 'flex-start' }}>
+          <button type="submit" disabled={loading} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span className="material-symbols-outlined" style={{ fontSize: 20 }}>save</span>
+            {loading ? 'שומר…' : 'שמור שינויים'}
+          </button>
+          <button type="button" className="btn-link" onClick={() => navigate(`/reports/${id}`)} style={{ padding: '12px 20px' }}>
+            <span className="material-symbols-outlined" style={{ fontSize: 16, marginLeft: 4 }}>undo</span>
+            ביטול
+          </button>
         </div>
       </form>
     </div>

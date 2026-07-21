@@ -40,29 +40,78 @@ export default function UploadPage() {
   }
 
   return (
-    <div className="form-page wide">
-      <h1>העלאת דוח בדיקה</h1>
+    <div className="form-page wide fade-in">
+      <h1>
+        <span className="material-symbols-outlined" style={{ fontSize: 28, marginLeft: 8, verticalAlign: 'middle', color: 'var(--primary)' }}>upload_file</span>
+        העלאת דוח בדיקה
+      </h1>
+      <p className="muted" style={{ textAlign: 'center', marginBottom: 24 }}>מלאו את פרטי הבדיקה. ציון ההמלצה מחושב אוטומטית מתוך הממצאים.</p>
       <form onSubmit={handleSubmit}>
-        <label>מספר רישוי<input value={form.license_plate} onChange={(e) => update('license_plate', e.target.value)} required /></label>
+        <label>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>pin</span>
+            מספר רישוי
+          </span>
+          <input value={form.license_plate} onChange={(e) => update('license_plate', e.target.value)} required />
+        </label>
         <div className="row">
-          <label>יצרן<input value={form.make} onChange={(e) => update('make', e.target.value)} /></label>
-          <label>דגם<input value={form.model} onChange={(e) => update('model', e.target.value)} /></label>
-          <label>שנה<input type="number" value={form.year} onChange={(e) => update('year', e.target.value)} /></label>
+          <label>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>factory</span>
+              יצרן
+            </span>
+            <input value={form.make} onChange={(e) => update('make', e.target.value)} />
+          </label>
+          <label>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>directions_car</span>
+              דגם
+            </span>
+            <input value={form.model} onChange={(e) => update('model', e.target.value)} />
+          </label>
+          <label>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>calendar_month</span>
+              שנה
+            </span>
+            <input type="number" value={form.year} onChange={(e) => update('year', e.target.value)} />
+          </label>
         </div>
         <div className="row">
-          <label>תאריך בדיקה<input type="date" value={form.inspection_date} onChange={(e) => update('inspection_date', e.target.value)} required /></label>
-          <label>מחיר בסיס (₪)<input type="number" step="0.01" min="0.01" value={form.base_price} onChange={(e) => update('base_price', e.target.value)} required /></label>
+          <label>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>event</span>
+              תאריך בדיקה
+            </span>
+            <input type="date" value={form.inspection_date} onChange={(e) => update('inspection_date', e.target.value)} required />
+          </label>
+          <label>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>payments</span>
+              מחיר בסיס (₪)
+            </span>
+            <input type="number" step="0.01" min="0.01" value={form.base_price} onChange={(e) => update('base_price', e.target.value)} required />
+          </label>
         </div>
         <label>
-          ממצאים
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>fact_check</span>
+            ממצאים
+          </span>
           <textarea rows={8} value={form.findings} onChange={(e) => update('findings', e.target.value)} required minLength={10} placeholder="פרטו את ממצאי הבדיקה. ציון ההמלצה מחושב אוטומטית מתוך הטקסט." />
         </label>
         <label>
-          קובץ PDF של הדוח (אופציונלי, עד 10MB)
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>picture_as_pdf</span>
+            קובץ PDF של הדוח (אופציונלי, עד 10MB)
+          </span>
           <input type="file" accept="application/pdf,.pdf" onChange={(e) => setFile(e.target.files[0] || null)} />
         </label>
-        {error && <p className="error">{error}</p>}
-        <button type="submit" disabled={loading}>{loading ? 'מעלה…' : 'העלה דוח'}</button>
+        {error && <p className="error"><span className="material-symbols-outlined" style={{ fontSize: 18 }}>error</span>{error}</p>}
+        <button type="submit" disabled={loading} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+          <span className="material-symbols-outlined" style={{ fontSize: 20 }}>cloud_upload</span>
+          {loading ? 'מעלה…' : 'העלה דוח'}
+        </button>
       </form>
     </div>
   )

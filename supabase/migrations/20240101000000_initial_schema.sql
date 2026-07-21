@@ -17,7 +17,7 @@ CREATE TABLE profiles (
 
 -- Auto-create profile row after Supabase creates the auth user
 CREATE OR REPLACE FUNCTION handle_new_user()
-RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
   INSERT INTO profiles (id, full_name, role)
   VALUES (
@@ -93,13 +93,13 @@ CREATE INDEX idx_repairs_status ON repair_proofs(status);
 
 -- Called by edge functions to atomically credit an uploader
 CREATE OR REPLACE FUNCTION increment_credit(user_id UUID, amount NUMERIC)
-RETURNS VOID LANGUAGE sql SECURITY DEFINER AS $$
+RETURNS VOID LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
   UPDATE profiles SET credit_balance = credit_balance + amount WHERE id = user_id;
 $$;
 
 -- Used by RLS policies to check admin role without re-querying every row
 CREATE OR REPLACE FUNCTION is_admin()
-RETURNS BOOLEAN LANGUAGE sql SECURITY DEFINER STABLE AS $$
+RETURNS BOOLEAN LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public AS $$
   SELECT EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin');
 $$;
 

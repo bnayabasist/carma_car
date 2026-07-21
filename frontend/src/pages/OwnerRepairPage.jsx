@@ -102,21 +102,30 @@ export default function OwnerRepairPage() {
   }
 
   return (
-    <div className="form-page wide">
-      <h1>אזור בעלי רכב — הוכחת תיקון</h1>
-      <p className="muted">חפשו את הרכב לפי מספר רישוי, בחרו את הדוח שאת תקלותיו תיקנתם, והעלו אסמכתא (PDF) יחד עם מספר ת.ז לאימות. ההגשה תיבדק ותאושר על ידי מנהל.</p>
+    <div className="form-page wide fade-in">
+      <h1>
+        <span className="material-symbols-outlined" style={{ fontSize: 28, marginLeft: 8, verticalAlign: 'middle', color: 'var(--primary)' }}>build</span>
+        אזור בעלי רכב — הוכחת תיקון
+      </h1>
+      <p className="muted" style={{ textAlign: 'center', marginBottom: 24 }}>חפשו את הרכב לפי מספר רישוי, בחרו את הדוח שאת תקלותיו תיקנתם, והעלו אסמכתא (PDF) יחד עם מספר ת.ז לאימות. ההגשה תיבדק ותאושר על ידי מנהל.</p>
 
       <form onSubmit={handleSearch} className="search-form">
         <input value={plate} onChange={(e) => setPlate(e.target.value)} placeholder="מספר רישוי" required />
-        <button type="submit" disabled={searching}>{searching ? 'מחפש…' : 'חפש דוחות'}</button>
+        <button type="submit" disabled={searching} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span className="material-symbols-outlined" style={{ fontSize: 20 }}>search</span>
+          {searching ? 'מחפש…' : 'חפש דוחות'}
+        </button>
       </form>
 
-      {error && <p className="error">{error}</p>}
-      {msg && <p className="success">{msg}</p>}
+      {error && <p className="error"><span className="material-symbols-outlined" style={{ fontSize: 18 }}>error</span>{error}</p>}
+      {msg && <p className="success"><span className="material-symbols-outlined" style={{ fontSize: 18 }}>check_circle</span>{msg}</p>}
 
       {vehicle && reports.length > 0 && (
-        <form onSubmit={handleSubmit}>
-          <h2>{vehicle.make || 'רכב'} {vehicle.model || ''} · {vehicle.license_plate}</h2>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18, background: 'var(--white)', border: '1px solid var(--neutral-200)', borderRadius: 'var(--radius-xl)', padding: 32, boxShadow: 'var(--shadow-soft)' }}>
+          <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span className="material-symbols-outlined" style={{ fontSize: 22, color: 'var(--primary)' }}>directions_car</span>
+            {vehicle.make || 'רכב'} {vehicle.model || ''} · {vehicle.license_plate}
+          </h2>
           <table className="report-table">
             <thead><tr><th></th><th>תאריך בדיקה</th><th>ציון</th><th>מצב תיקון</th></tr></thead>
             <tbody>
@@ -130,10 +139,31 @@ export default function OwnerRepairPage() {
               ))}
             </tbody>
           </table>
-          <label>מספר ת.ז (לאימות זהות הבעלים)<input value={nationalId} onChange={(e) => setNationalId(e.target.value)} required minLength={5} maxLength={20} /></label>
-          <label>קובץ הוכחת תיקון (PDF, עד 10MB)<input type="file" accept="application/pdf,.pdf" onChange={(e) => setFile(e.target.files[0] || null)} required /></label>
-          <label>תיאור התיקון (אופציונלי)<textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="מה תוקן ברכב?" /></label>
-          <button type="submit" disabled={submitting}>{submitting ? 'שולח…' : 'שלח הוכחת תיקון'}</button>
+          <label>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>badge</span>
+              מספר ת.ז (לאימות זהות הבעלים)
+            </span>
+            <input value={nationalId} onChange={(e) => setNationalId(e.target.value)} required minLength={5} maxLength={20} />
+          </label>
+          <label>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>picture_as_pdf</span>
+              קובץ הוכחת תיקון (PDF, עד 10MB)
+            </span>
+            <input type="file" accept="application/pdf,.pdf" onChange={(e) => setFile(e.target.files[0] || null)} required />
+          </label>
+          <label>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>description</span>
+              תיאור התיקון (אופציונלי)
+            </span>
+            <textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="מה תוקן ברכב?" />
+          </label>
+          <button type="submit" disabled={submitting} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+            <span className="material-symbols-outlined" style={{ fontSize: 20 }}>send</span>
+            {submitting ? 'שולח…' : 'שלח הוכחת תיקון'}
+          </button>
         </form>
       )}
     </div>
